@@ -1,0 +1,18 @@
+{
+  "name": "专业课冲刺轮回 · 温故离线版",
+  "short_name": "专业课轮回",
+  "description": "仪器精度理论专业课考前冲刺轮回记忆卡，支持完全离线刷卡与本地进度保存",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="专业课轮回">
+  <meta name="theme-color" content="#f6f5f1">
+  <title>专业课冲刺轮回 · 温故离线版</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon.svg">
+  <link rel="stylesheet" href="./vendor/katex.min.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-row">
+        <button id="scopeBtn" class="scope-btn" type="button">
+          <span id="scopeLabel">冲刺轮回（1-8章必备）</span>
+          <span>▾</span>
+        </button>
+        <div class="icon-actions">
+          <button id="gridBtn" class="pill-btn" type="button">题号 0/0</button>
+          <button id="menuBtn" class="pill-btn" type="button">设置</button>
+        </div>
+      </div>
+      <div class="progress-meta">
+        <div class="stat-badges">
+          <span class="badge-dot"><i class="dot green"></i>已过 <strong id="doneCount">0</strong>/<span id="totalCount">0</span></span>
+          <span class="badge-dot"><i class="dot orange"></i>待巩固 <strong id="pendingCount">0</strong></span>
+          <span class="badge-dot"><i class="dot red"></i>本轮错 <strong id="mistakeCount">0</strong></span>
+        </div>
+        <span id="offlineStatus" class="offline-pill"></span>
+      </div>
+      <div class="progress-track">
+        <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+      </div>
+    </header>
+
+    <main id="main" class="main"></main>
+
+    <div id="dock" class="dock">
+      <div id="dockInner" class="dock-inner"></div>
+    </div>
+  </div>
+
+  <!-- Scope Modal -->
+  <div id="scopeModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>切换刷卡范围</h3>
+        <button class="close-btn" data-close="scopeModal" type="button">关闭</button>
+      </div>
+      <div id="scopeList" class="scope-list"></div>
+    </div>
+  </div>
+
+  <!-- Grid Modal -->
+  <div id="gridModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>题号导航（绿=已过 · 黄=待巩固）</h3>
+        <button class="close-btn" data-close="gridModal" type="button">关闭</button>
+      </div>
+      <div id="gridNums" class="grid-nums"></div>
+    </div>
+  </div>
+
+  <!-- Menu / Settings Modal -->
+  <div id="menuModal" class="modal-backdrop">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>轮回管理与离线备份</h3>
+        <button class="close-btn" data-close="menuModal" type="button">关闭</button>
+      </div>
+      <p style="margin:0 0 12px;font-size:13px;color:var(--text-2);">
+        规则与温故冲刺轮回一致：点「忘了」或「模糊」后，隔 <strong>3 张</strong>其他卡自动穿插再考，答对 1 次即过；进度自动存在本机浏览器中，断网可用。
+      </p>
+      <div class="danger-row">
+        <button id="resetScopeBtn" class="secondary-btn" type="button">重开当前这一轮</button>
+        <button id="exportBtn" class="secondary-btn" type="button">复制进度备份</button>
+        <button id="importBtn" class="secondary-btn" type="button">导入进度备份</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="./vendor/markdown-it.min.js"></script>
+  <script src="./vendor/katex.min.js"></script>
+  <script src="./vendor/auto-render.min.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
