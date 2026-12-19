@@ -1,4 +1,4 @@
-const CACHE_NAME = "wengu-major-cram-v8";
+const CACHE_NAME = "wengu-major-cram-v9";
 const PRECACHE_URLS = [
   "./",
   "./index.html",

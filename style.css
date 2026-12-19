@@ -574,6 +574,7 @@ html, body {
 }
 .num-cell.green { background: var(--green-bg); color: var(--green); border-color: color-mix(in srgb, var(--green) 40%, transparent); }
 .num-cell.yellow { background: var(--orange-bg); color: var(--orange); border-color: color-mix(in srgb, var(--orange) 45%, transparent); }
+.num-cell.blue { background: var(--blue-bg); color: var(--blue); border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
 .num-cell.current { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 .scope-list {

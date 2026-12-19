@@ -155,6 +155,30 @@
     return ensureSession(state.currentScope)
   }
 
+  function getFastState(scopeId = state.currentScope) {
+    state.fastState = state.fastState || {}
+    if (!state.fastState[scopeId]) {
+      state.fastState[scopeId] = { index: 0, seenIds: [] }
+    }
+    const fs = state.fastState[scopeId]
+    const sess = ensureSession(scopeId)
+    const valid = new Set(sess.cardIds)
+    fs.seenIds = (fs.seenIds || []).filter(id => valid.has(id))
+    if (!Number.isInteger(fs.index) || fs.index < 0) fs.index = 0
+    if (fs.index >= sess.cardIds.length) fs.index = Math.max(0, sess.cardIds.length - 1)
+    return fs
+  }
+
+  function markFastSeen(idx) {
+    const sess = getSession()
+    if (idx < 0 || idx >= sess.cardIds.length) return
+    const fs = getFastState()
+    fs.index = idx
+    const id = sess.cardIds[idx]
+    if (!fs.seenIds.includes(id)) fs.seenIds.push(id)
+    saveState()
+  }
+
   function nextDueIndex(sess) {
     const completed = new Set(sess.completedIds)
     const pending = sess.pending || {}
@@ -251,14 +275,39 @@
     const mistakeCount = sess.mistakeIds.filter(id => sess.cardIds.includes(id)).length
 
     document.getElementById('scopeLabel').textContent = scope.label
-    document.getElementById('doneCount').textContent = doneCount
-    document.getElementById('totalCount').textContent = total
-    document.getElementById('pendingCount').textContent = pendingCount
-    document.getElementById('mistakeCount').textContent = mistakeCount
-    document.getElementById('progressFill').style.width = total > 0 ? `${Math.round((doneCount / total) * 100)}%` : '0%'
+    if (state.fastMode) {
+      const fs = getFastState()
+      if (currentIndex < 0 || currentIndex >= total) currentIndex = fs.index
+      if (total > 0) {
+        const curId = sess.cardIds[currentIndex]
+        if (!fs.seenIds.includes(curId)) {
+          fs.seenIds.push(curId)
+          fs.index = currentIndex
+          saveState()
+        } else if (fs.index !== currentIndex) {
+          fs.index = currentIndex
+          saveState()
+        }
+      }
+      const seenCount = fs.seenIds.length
+      const badges = document.querySelector('.stat-badges')
+      if (badges) {
+        badges.innerHTML = `<span class="badge-dot"><i class="dot" style="background:var(--accent)"></i>速刷已看 <strong>${seenCount}</strong>/${total}</span><span class="badge-dot">未看 <strong>${Math.max(0, total - seenCount)}</strong></span>`
+      }
+      const fill = document.getElementById('progressFill')
+      fill.style.background = 'var(--accent)'
+      fill.style.width = total > 0 ? `${Math.round((seenCount / total) * 100)}%` : '0%'
+    } else {
+      const badges = document.querySelector('.stat-badges')
+      if (badges) {
+        badges.innerHTML = `<span class="badge-dot"><i class="dot green"></i>已过 <strong id="doneCount">${doneCount}</strong>/<span id="totalCount">${total}</span></span><span class="badge-dot"><i class="dot orange"></i>待巩固 <strong id="pendingCount">${pendingCount}</strong></span><span class="badge-dot"><i class="dot red"></i>本轮错 <strong id="mistakeCount">${mistakeCount}</strong></span>`
+      }
+      const fill = document.getElementById('progressFill')
+      fill.style.background = 'var(--green)'
+      fill.style.width = total > 0 ? `${Math.round((doneCount / total) * 100)}%` : '0%'
+    }
 
-    if (currentIndex >= total) currentIndex = nextDueIndex(sess)
-    if (state.fastMode && currentIndex < 0 && total > 0) currentIndex = 0
+    if (!state.fastMode && currentIndex >= total) currentIndex = nextDueIndex(sess)
     const fastBtn = document.getElementById('fastBtn')
     if (fastBtn) {
       fastBtn.classList.toggle('active', Boolean(state.fastMode))
@@ -318,7 +367,9 @@
     const gradable = isGradable(sess, currentIndex)
 
     let chipHtml = `<span class="status-chip new">待作答</span>`
-    if (p) {
+    if (state.fastMode) {
+      chipHtml = `<span class="status-chip" style="background:var(--blue-bg);color:var(--blue)">速刷 · 已看 ${getFastState().seenIds.length}/${total}</span>`
+    } else if (p) {
       chipHtml = p.gap === 0
         ? `<span class="status-chip pending">到点巩固</span>`
         : `<span class="status-chip pending">待巩固 · 还差 ${p.gap} 张</span>`
@@ -386,15 +437,16 @@
 
       if (state.fastMode) {
         dockInner.innerHTML = `
-          <div class="dock-note">速刷模式 · 直接看答案（第 ${currentIndex + 1} / ${total} 张）</div>
+          <div class="dock-note">速刷进度独立保存 · 已看 ${getFastState().seenIds.length}/${total} 张</div>
           <div class="fast-nav-grid">
             <button id="fastPrevBtn" class="fast-btn" type="button" ${currentIndex <= 0 ? 'disabled' : ''}>← 上一张</button>
-            <button id="fastNextBtn" class="fast-btn primary" type="button" ${currentIndex >= total - 1 ? 'disabled' : ''}>${currentIndex >= total - 1 ? '已到最后一张' : '下一张 →'}</button>
+            <button id="fastNextBtn" class="fast-btn primary" type="button" ${currentIndex >= total - 1 ? 'disabled' : ''}>${currentIndex >= total - 1 ? '已刷完最后一题' : '下一张 →'}</button>
           </div>
         `
         document.getElementById('fastPrevBtn')?.addEventListener('click', () => {
           if (currentIndex > 0) {
             currentIndex--
+            markFastSeen(currentIndex)
             render()
             window.scrollTo({ top: 0, behavior: 'smooth' })
           }
@@ -402,6 +454,7 @@
         document.getElementById('fastNextBtn')?.addEventListener('click', () => {
           if (currentIndex < total - 1) {
             currentIndex++
+            markFastSeen(currentIndex)
             render()
             window.scrollTo({ top: 0, behavior: 'smooth' })
           }
@@ -457,9 +510,13 @@
         wrap.appendChild(h)
       }
       const sess = state.sessions[sc.id]
-      const progressText = sess
-        ? `${sess.completedIds.filter(id => !sess.pending?.[id]).length}/${sess.cardIds.length}`
-        : sc.desc
+      let progressText = sc.desc
+      if (state.fastMode && state.fastState?.[sc.id]) {
+        const totalInSc = sess ? sess.cardIds.length : sc.getIds(state).length
+        progressText = `速刷 ${state.fastState[sc.id].seenIds.length}/${totalInSc}`
+      } else if (sess) {
+        progressText = `${sess.completedIds.filter(id => !sess.pending?.[id]).length}/${sess.cardIds.length}`
+      }
       const btn = document.createElement('button')
       btn.type = 'button'
       btn.className = `scope-item ${state.currentScope === sc.id ? 'active' : ''}`
@@ -468,7 +525,7 @@
         state.currentScope = sc.id
         const nextSess = ensureSession(sc.id)
         saveState()
-        currentIndex = nextDueIndex(nextSess)
+        currentIndex = state.fastMode ? getFastState(sc.id).index : nextDueIndex(nextSess)
         revealed = false
         closeModal('scopeModal')
         render()
@@ -481,19 +538,25 @@
     const sess = getSession()
     const completed = new Set(sess.completedIds)
     const pending = sess.pending || {}
+    const fastSeen = new Set(state.fastMode ? getFastState().seenIds : [])
     const wrap = document.getElementById('gridNums')
     wrap.innerHTML = ''
     sess.cardIds.forEach((id, idx) => {
       const btn = document.createElement('button')
       btn.type = 'button'
       let cls = 'num-cell'
-      if (completed.has(id) && !pending[id]) cls += ' green'
-      else if (pending[id]) cls += ' yellow'
+      if (state.fastMode) {
+        if (fastSeen.has(id)) cls += ' blue'
+      } else {
+        if (completed.has(id) && !pending[id]) cls += ' green'
+        else if (pending[id]) cls += ' yellow'
+      }
       if (idx === currentIndex) cls += ' current'
       btn.className = cls
       btn.textContent = idx + 1
       btn.addEventListener('click', () => {
         currentIndex = idx
+        if (state.fastMode) markFastSeen(idx)
         revealed = false
         closeModal('gridModal')
         render()
@@ -503,6 +566,17 @@
   }
 
   function resetCurrentScope() {
+    if (state.fastMode) {
+      if (!confirm('只清空当前范围的「速刷进度」（不影响正常轮回进度），从第 1 张重新开始吗？')) return
+      state.fastState = state.fastState || {}
+      state.fastState[state.currentScope] = { index: 0, seenIds: [] }
+      saveState()
+      currentIndex = 0
+      closeModal('menuModal')
+      render()
+      showToast('已重置速刷进度')
+      return
+    }
     if (!confirm('确定清空当前范围的进度，从第 1 张重新开始吗？')) return
     delete state.sessions[state.currentScope]
     const sess = ensureSession(state.currentScope)
@@ -518,10 +592,14 @@
   document.getElementById('fastBtn').addEventListener('click', () => {
     state.fastMode = !state.fastMode
     saveState()
-    if (state.fastMode && currentIndex < 0 && getSession().cardIds.length > 0) {
-      currentIndex = 0
+    if (state.fastMode) {
+      currentIndex = getFastState().index
+      showToast('已进入速刷模式（进度与轮回独立分开）')
+    } else {
+      currentIndex = nextDueIndex(getSession())
+      revealed = false
+      showToast('已切回轮回背诵模式')
     }
-    showToast(state.fastMode ? '已开启速刷模式：直接看答案，点上一张/下一张' : '已切回轮回背诵模式')
     render()
   })
   document.getElementById('scopeBtn').addEventListener('click', () => openModal('scopeModal'))
@@ -599,6 +677,6 @@
   }
 
   // Boot
-  currentIndex = nextDueIndex(getSession())
+  currentIndex = state.fastMode ? getFastState().index : nextDueIndex(getSession())
   render()
 })()
