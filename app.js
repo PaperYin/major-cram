@@ -99,6 +99,12 @@
               }
             }
           }
+          if (parsed.sessions.cram && Array.isArray(parsed.sessions.cram.cardIds)) {
+            const have = new Set(parsed.sessions.cram.cardIds)
+            for (const id of DATA.initialCram.cardIds) {
+              if (!have.has(id) && cardById.has(id)) parsed.sessions.cram.cardIds.push(id)
+            }
+          }
           return parsed
         }
       }
