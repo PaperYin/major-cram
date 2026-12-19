@@ -1,4 +1,4 @@
-const CACHE_NAME = "wengu-major-cram-v7";
+const CACHE_NAME = "wengu-major-cram-v8";
 const PRECACHE_URLS = [
   "./",
   "./index.html",
@@ -48,13 +48,27 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+  const url = new URL(event.request.url);
+  const isAsset = url.pathname.includes("/vendor/") || url.pathname.includes("/assets/") || url.pathname.endsWith(".svg");
+  if (isAsset) {
+    event.respondWith(
+      caches.match(event.request).then(cached => cached || fetch(event.request).then(resp => {
+        if (resp && resp.status === 200 && resp.type === "basic") {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+        }
+        return resp;
+      }).catch(() => caches.match("./index.html")))
+    );
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request).then(resp => {
+    fetch(event.request).then(resp => {
       if (resp && resp.status === 200 && resp.type === "basic") {
         const clone = resp.clone();
         caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
       }
       return resp;
-    }).catch(() => caches.match("./index.html")))
+    }).catch(() => caches.match(event.request).then(cached => cached || caches.match("./index.html")))
   );
 });
