@@ -121,6 +121,41 @@ html, body {
   cursor: pointer;
 }
 
+.pill-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.fast-nav-grid {
+  display: grid;
+  grid-template-columns: 1fr 1.6fr;
+  gap: 10px;
+}
+
+.fast-btn {
+  border-radius: 12px;
+  padding: 14px 12px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.fast-btn.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.fast-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.fast-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
 .pill-btn:active, .scope-btn:active {
   transform: scale(0.97);
 }

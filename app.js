@@ -258,6 +258,12 @@
     document.getElementById('progressFill').style.width = total > 0 ? `${Math.round((doneCount / total) * 100)}%` : '0%'
 
     if (currentIndex >= total) currentIndex = nextDueIndex(sess)
+    if (state.fastMode && currentIndex < 0 && total > 0) currentIndex = 0
+    const fastBtn = document.getElementById('fastBtn')
+    if (fastBtn) {
+      fastBtn.classList.toggle('active', Boolean(state.fastMode))
+      fastBtn.textContent = state.fastMode ? '速刷中' : '速刷'
+    }
     document.getElementById('gridBtn').textContent = currentIndex >= 0 ? `第 ${currentIndex + 1}/${total} 题` : `已完成 ${doneCount}/${total}`
 
     const main = document.getElementById('main')
@@ -320,6 +326,7 @@
       chipHtml = `<span class="status-chip done">本轮已过</span>`
     }
 
+    const showAnswer = Boolean(state.fastMode) || revealed
     main.innerHTML = `
       <article class="card">
         <div class="card-meta-bar">
@@ -327,7 +334,7 @@
           ${chipHtml}
         </div>
         <div id="promptBox" class="prompt-box"></div>
-        ${!revealed ? `<div id="revealHint" class="reveal-hint">先在心里回忆一遍，点这里或下方按钮看答案</div>` : `
+        ${!showAnswer ? `<div id="revealHint" class="reveal-hint">先在心里回忆一遍，点这里或下方按钮看答案</div>` : `
           <div class="answer-section">
             <div id="answerBody" class="answer-body"></div>
             <div id="tagsRow" class="tags-row"></div>
@@ -344,7 +351,7 @@
 
     renderMd(document.getElementById('promptBox'), card.prompt)
 
-    if (!revealed) {
+    if (!showAnswer) {
       document.getElementById('revealHint').addEventListener('click', () => {
         revealed = true
         render()
@@ -377,18 +384,42 @@
         foldsWrap.appendChild(d)
       }
 
-      dockInner.innerHTML = `
-        ${!gradable ? `<div class="dock-note">回看模式：点击下方可重新改判</div>` : ''}
-        <div class="rate-grid">
-          <button class="rate-btn r1" data-rate="1" type="button">忘了<small>隔3张再考</small></button>
-          <button class="rate-btn r2" data-rate="2" type="button">模糊<small>隔3张再考</small></button>
-          <button class="rate-btn r3" data-rate="3" type="button">答对<small>本轮通过</small></button>
-          <button class="rate-btn r4" data-rate="4" type="button">很熟<small>直接秒过</small></button>
-        </div>
-      `
-      dockInner.querySelectorAll('[data-rate]').forEach(btn => {
-        btn.addEventListener('click', () => rateCurrent(Number(btn.dataset.rate)))
-      })
+      if (state.fastMode) {
+        dockInner.innerHTML = `
+          <div class="dock-note">速刷模式 · 直接看答案（第 ${currentIndex + 1} / ${total} 张）</div>
+          <div class="fast-nav-grid">
+            <button id="fastPrevBtn" class="fast-btn" type="button" ${currentIndex <= 0 ? 'disabled' : ''}>← 上一张</button>
+            <button id="fastNextBtn" class="fast-btn primary" type="button" ${currentIndex >= total - 1 ? 'disabled' : ''}>${currentIndex >= total - 1 ? '已到最后一张' : '下一张 →'}</button>
+          </div>
+        `
+        document.getElementById('fastPrevBtn')?.addEventListener('click', () => {
+          if (currentIndex > 0) {
+            currentIndex--
+            render()
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }
+        })
+        document.getElementById('fastNextBtn')?.addEventListener('click', () => {
+          if (currentIndex < total - 1) {
+            currentIndex++
+            render()
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+          }
+        })
+      } else {
+        dockInner.innerHTML = `
+          ${!gradable ? `<div class="dock-note">回看模式：点击下方可重新改判</div>` : ''}
+          <div class="rate-grid">
+            <button class="rate-btn r1" data-rate="1" type="button">忘了<small>隔3张再考</small></button>
+            <button class="rate-btn r2" data-rate="2" type="button">模糊<small>隔3张再考</small></button>
+            <button class="rate-btn r3" data-rate="3" type="button">答对<small>本轮通过</small></button>
+            <button class="rate-btn r4" data-rate="4" type="button">很熟<small>直接秒过</small></button>
+          </div>
+        `
+        dockInner.querySelectorAll('[data-rate]').forEach(btn => {
+          btn.addEventListener('click', () => rateCurrent(Number(btn.dataset.rate)))
+        })
+      }
     }
 
     document.getElementById('prevBtn')?.addEventListener('click', () => {
@@ -484,6 +515,15 @@
   }
 
   // Wire buttons
+  document.getElementById('fastBtn').addEventListener('click', () => {
+    state.fastMode = !state.fastMode
+    saveState()
+    if (state.fastMode && currentIndex < 0 && getSession().cardIds.length > 0) {
+      currentIndex = 0
+    }
+    showToast(state.fastMode ? '已开启速刷模式：直接看答案，点上一张/下一张' : '已切回轮回背诵模式')
+    render()
+  })
   document.getElementById('scopeBtn').addEventListener('click', () => openModal('scopeModal'))
   document.getElementById('gridBtn').addEventListener('click', () => openModal('gridModal'))
   document.getElementById('menuBtn').addEventListener('click', () => openModal('menuModal'))
@@ -529,6 +569,19 @@
   // Keyboard shortcuts for iPad / desktop
   window.addEventListener('keydown', e => {
     if (document.querySelector('.modal-backdrop.open')) return
+    if (state.fastMode) {
+      const total = getSession().cardIds.length
+      if ((e.key === 'ArrowRight' || e.code === 'Space') && currentIndex < total - 1) {
+        e.preventDefault()
+        currentIndex++
+        render()
+      } else if (e.key === 'ArrowLeft' && currentIndex > 0) {
+        e.preventDefault()
+        currentIndex--
+        render()
+      }
+      return
+    }
     if (e.code === 'Space' && !revealed) {
       e.preventDefault()
       revealed = true
