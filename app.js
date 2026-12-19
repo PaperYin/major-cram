@@ -87,7 +87,20 @@
       const raw = localStorage.getItem(STORAGE_KEY)
       if (raw) {
         const parsed = JSON.parse(raw)
-        if (parsed && parsed.sessions) return parsed
+        if (parsed && parsed.sessions) {
+          for (const sess of Object.values(parsed.sessions)) {
+            if (!sess || !Array.isArray(sess.cardIds)) continue
+            sess.cardIds = sess.cardIds.filter(id => cardById.has(id))
+            sess.completedIds = (sess.completedIds || []).filter(id => cardById.has(id))
+            sess.mistakeIds = (sess.mistakeIds || []).filter(id => cardById.has(id))
+            if (sess.pending) {
+              for (const id of Object.keys(sess.pending)) {
+                if (!cardById.has(id)) delete sess.pending[id]
+              }
+            }
+          }
+          return parsed
+        }
       }
     } catch {}
     return {
